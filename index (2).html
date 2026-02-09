@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>What Plant Are You?</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --forest-deep: #0B1F0B;
+    --forest-dark: #132A13;
+    --forest-mid: #1B3A1B;
+    --forest-accent: #2D5A2D;
+    --forest-light: #3E7A3E;
+    --white: #FAFFF5;
+    --white-soft: rgba(250, 255, 245, 0.85);
+    --white-ghost: rgba(250, 255, 245, 0.12);
+    --white-dim: rgba(250, 255, 245, 0.5);
+    --gold: #C4A962;
+    --leaf: #5A8F5A;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--forest-deep);
+    color: var(--white);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background texture */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse at 20% 50%, rgba(45, 90, 45, 0.15) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 20%, rgba(45, 90, 45, 0.1) 0%, transparent 50%),
+      radial-gradient(ellipse at 50% 80%, rgba(30, 70, 30, 0.1) 0%, transparent 50%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Noise overlay */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    opacity: 0.03;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .app {
+    position: relative;
+    z-index: 1;
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ─── INTRO SCREEN ─── */
+  .screen { display: none; width: 100%; }
+  .screen.active { display: flex; flex-direction: column; align-items: center; }
+
+  .intro-botanical {
+    font-size: 4rem;
+    margin-bottom: 1rem;
+    opacity: 0;
+    animation: fadeUp 0.8s ease forwards;
+  }
+
+  h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(2rem, 6vw, 3rem);
+    font-weight: 700;
+    text-align: center;
+    line-height: 1.15;
+    margin-bottom: 0.75rem;
+    opacity: 0;
+    animation: fadeUp 0.8s ease 0.15s forwards;
+  }
+
+  .intro-sub {
+    font-size: 0.95rem;
+    color: var(--white-dim);
+    text-align: center;
+    max-width: 380px;
+    line-height: 1.6;
+    margin-bottom: 2.5rem;
+    opacity: 0;
+    animation: fadeUp 0.8s ease 0.3s forwards;
+  }
+
+  .btn-start {
+    background: var(--white);
+    color: var(--forest-deep);
+    border: none;
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 500;
+    font-size: 1rem;
+    padding: 1rem 3rem;
+    border-radius: 100px;
+    cursor: pointer;
+    letter-spacing: 0.03em;
+    transition: all 0.3s ease;
+    opacity: 0;
+    animation: fadeUp 0.8s ease 0.45s forwards;
+  }
+
+  .btn-start:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 30px rgba(250, 255, 245, 0.15);
+  }
+
+  .intro-note {
+    font-size: 0.75rem;
+    color: var(--white-ghost);
+    margin-top: 1.5rem;
+    opacity: 0;
+    animation: fadeUp 0.8s ease 0.6s forwards;
+  }
+
+  /* ─── QUIZ SCREEN ─── */
+  .progress-bar {
+    width: 100%;
+    height: 2px;
+    background: var(--white-ghost);
+    border-radius: 2px;
+    margin-bottom: 3rem;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: var(--white-soft);
+    border-radius: 2px;
+    transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .question-counter {
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--white-dim);
+    margin-bottom: 1.25rem;
+  }
+
+  .question-text {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(1.25rem, 4vw, 1.6rem);
+    text-align: center;
+    line-height: 1.4;
+    margin-bottom: 2.5rem;
+    max-width: 500px;
+  }
+
+  .options {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .option-btn {
+    width: 100%;
+    background: var(--white-ghost);
+    border: 1px solid rgba(250, 255, 245, 0.08);
+    color: var(--white);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.92rem;
+    font-weight: 300;
+    padding: 1.1rem 1.5rem;
+    border-radius: 12px;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.25s ease;
+    line-height: 1.4;
+  }
+
+  .option-btn:hover {
+    background: rgba(250, 255, 245, 0.08);
+    border-color: rgba(250, 255, 245, 0.18);
+    transform: translateX(4px);
+  }
+
+  .option-btn.selected {
+    background: rgba(250, 255, 245, 0.12);
+    border-color: var(--white-soft);
+  }
+
+  .quiz-content {
+    opacity: 1;
+    transition: opacity 0.3s ease;
+  }
+
+  .quiz-content.fading {
+    opacity: 0;
+  }
+
+  /* ─── RESULT SCREEN ─── */
+  .result-card {
+    background: linear-gradient(170deg, var(--forest-mid) 0%, var(--forest-dark) 100%);
+    border: 1px solid rgba(250, 255, 245, 0.08);
+    border-radius: 24px;
+    padding: 2.5rem 2rem;
+    width: 100%;
+    text-align: center;
+    opacity: 0;
+    animation: fadeUp 0.8s ease forwards;
+  }
+
+  .result-plant-emoji {
+    display: none;
+  }
+
+  .result-you-are {
+    font-size: 0.7rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--white-dim);
+    margin-bottom: 0.5rem;
+  }
+
+  .result-plant-name {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(1.8rem, 5vw, 2.4rem);
+    font-weight: 700;
+    margin-bottom: 0.25rem;
+  }
+
+  .result-latin {
+    font-family: 'Playfair Display', serif;
+    font-style: italic;
+    font-size: 0.9rem;
+    color: var(--white-dim);
+    margin-bottom: 1.5rem;
+  }
+
+  .result-plant-img {
+    width: 180px;
+    height: 180px;
+    border-radius: 50%;
+    object-fit: cover;
+    margin-bottom: 1.25rem;
+    border: 2px solid rgba(250, 255, 245, 0.1);
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3);
+  }
+
+  .result-description {
+    font-size: 0.92rem;
+    line-height: 1.7;
+    color: var(--white-soft);
+    max-width: 440px;
+    margin: 0 auto 1.5rem;
+  }
+
+  .result-traits {
+    display: flex;
+    justify-content: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.5rem;
+  }
+
+  .trait-tag {
+    background: rgba(250, 255, 245, 0.06);
+    border: 1px solid rgba(250, 255, 245, 0.08);
+    border-radius: 100px;
+    padding: 0.35rem 0.9rem;
+    font-size: 0.75rem;
+    color: var(--white-dim);
+    letter-spacing: 0.02em;
+  }
+
+  .divider {
+    width: 40px;
+    height: 1px;
+    background: var(--white-ghost);
+    margin: 0.5rem auto 1.5rem;
+  }
+
+  .result-share-row {
+    display: flex;
+    gap: 0.75rem;
+    justify-content: center;
+    margin-top: 0.5rem;
+  }
+
+  .btn-retake {
+    background: transparent;
+    border: 1px solid rgba(250, 255, 245, 0.2);
+    color: var(--white);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 400;
+    padding: 0.75rem 2rem;
+    border-radius: 100px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+  }
+
+  .btn-retake:hover {
+    background: var(--white-ghost);
+    border-color: rgba(250, 255, 245, 0.35);
+  }
+
+  .btn-copy {
+    background: var(--white);
+    color: var(--forest-deep);
+    border: none;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 500;
+    padding: 0.75rem 2rem;
+    border-radius: 100px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+  }
+
+  .btn-copy:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 15px rgba(250, 255, 245, 0.12);
+  }
+
+  /* ─── ANIMATIONS ─── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ─── RESPONSIVE ─── */
+  @media (max-width: 480px) {
+    .app { padding: 1.5rem 1rem; }
+    .result-card { padding: 2rem 1.25rem; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- INTRO -->
+  <div class="screen active" id="intro">
+    <div class="intro-botanical">🌿</div>
+    <h1>What Plant<br>Are You?</h1>
+    <p class="intro-sub">Answer 8 quick questions and we'll reveal which plant matches your personality — rooted in psychology, dressed in botany.</p>
+    <button class="btn-start" onclick="startQuiz()">Discover Your Plant</button>
+    <p class="intro-note">Based on Jungian personality dimensions · Takes ~2 min</p>
+  </div>
+
+  <!-- QUIZ -->
+  <div class="screen" id="quiz">
+    <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+    <div class="quiz-content" id="quizContent">
+      <div class="question-counter" id="counter"></div>
+      <div class="question-text" id="questionText"></div>
+      <div class="options" id="options"></div>
+    </div>
+  </div>
+
+  <!-- RESULT -->
+  <div class="screen" id="result"></div>
+
+</div>
+
+<script>
+// ─── QUESTIONS: 2 per MBTI dimension ───
+const questions = [
+  // E vs I (×2)
+  {
+    text: "You have an unexpected free Saturday. What sounds most appealing?",
+    dimension: "EI",
+    options: [
+      { text: "Call friends and make spontaneous plans", value: "E" },
+      { text: "Enjoy the solitude — read, walk, or just be", value: "I" }
+    ]
+  },
+  {
+    text: "After a long, draining week, what actually recharges you?",
+    dimension: "EI",
+    options: [
+      { text: "Being around people I care about", value: "E" },
+      { text: "Quiet time completely alone", value: "I" }
+    ]
+  },
+  // S vs N (×2)
+  {
+    text: "When you walk into a new space, what do you notice first?",
+    dimension: "SN",
+    options: [
+      { text: "Concrete details — colours, textures, sounds", value: "S" },
+      { text: "The overall atmosphere and what it could become", value: "N" }
+    ]
+  },
+  {
+    text: "Which kind of conversation energises you more?",
+    dimension: "SN",
+    options: [
+      { text: "Sharing real experiences and practical tips", value: "S" },
+      { text: "Exploring ideas, theories, and possibilities", value: "N" }
+    ]
+  },
+  // T vs F (×2)
+  {
+    text: "A friend asks for your honest opinion on a risky decision. You…",
+    dimension: "TF",
+    options: [
+      { text: "Give them a clear, logical breakdown of pros and cons", value: "T" },
+      { text: "Consider how they're feeling and what matters to them first", value: "F" }
+    ]
+  },
+  {
+    text: "When making a big life decision, what guides you most?",
+    dimension: "TF",
+    options: [
+      { text: "Analysis — what makes the most rational sense", value: "T" },
+      { text: "Values — what feels right and aligned with who I am", value: "F" }
+    ]
+  },
+  // J vs P (×2)
+  {
+    text: "Your approach to a holiday trip is closer to…",
+    dimension: "JP",
+    options: [
+      { text: "A well-researched itinerary with key things booked", value: "J" },
+      { text: "A loose direction — I'll figure it out as I go", value: "P" }
+    ]
+  },
+  {
+    text: "Which statement feels more like you?",
+    dimension: "JP",
+    options: [
+      { text: "I like things decided so I can relax", value: "J" },
+      { text: "I like things open so I can adapt", value: "P" }
+    ]
+  }
+];
+
+// ─── PLANT DATABASE (16 types) ───
+const plants = {
+  INTJ: {
+    name: "Black Orchid",
+    latin: "Coelogyne pandurata",
+    img: "https://images.unsplash.com/photo-1566836610593-62a64888a216?w=400&h=400&fit=crop",
+    desc: "Rare, striking, and self-contained — you thrive in carefully controlled conditions of your own design. Like the black orchid, your beauty lies in your complexity. You see patterns others miss and build quietly toward extraordinary things.",
+    traits: ["Strategic", "Independent", "Visionary", "Reserved"]
+  },
+  INTP: {
+    name: "Venus Flytrap",
+    latin: "Dionaea muscipula",
+    img: "https://images.unsplash.com/photo-1621246895695-c33e3d458845?w=400&h=400&fit=crop",
+    desc: "Endlessly curious and fascinatingly unconventional. Like the Venus flytrap, you've evolved your own ingenious way of engaging with the world. Your mind is a beautiful mechanism — always sensing, always processing, always surprising.",
+    traits: ["Analytical", "Inventive", "Curious", "Adaptable"]
+  },
+  ENTJ: {
+    name: "Oak Tree",
+    latin: "Quercus robur",
+    img: "https://images.unsplash.com/photo-1502082553048-f009c37129b9?w=400&h=400&fit=crop",
+    desc: "Commanding, deeply rooted, and built to endure. You provide structure and shelter for everyone around you while reaching ever higher. Like the mighty oak, you combine strength with longevity — your influence grows for decades.",
+    traits: ["Decisive", "Ambitious", "Commanding", "Resilient"]
+  },
+  ENTP: {
+    name: "Wisteria",
+    latin: "Wisteria sinensis",
+    img: "https://images.unsplash.com/photo-1589998059171-988d887df646?w=400&h=400&fit=crop",
+    desc: "Expansive, fast-growing, and impossible to contain. You climb over every boundary with charm and tenacity. Like wisteria, you're dazzling in bloom and always finding new structures to explore and reshape.",
+    traits: ["Inventive", "Charismatic", "Restless", "Bold"]
+  },
+  INFJ: {
+    name: "Ghost Orchid",
+    latin: "Dendrophylax lindenii",
+    img: "https://images.unsplash.com/photo-1530968831187-a937ade4a78e?w=400&h=400&fit=crop",
+    desc: "Ethereal, rare, and deeply rooted in something most people can't see. You exist in a world between the visible and invisible. Like the ghost orchid, you form profound, hidden connections and bloom in ways that take people's breath away.",
+    traits: ["Insightful", "Idealistic", "Deep", "Purposeful"]
+  },
+  INFP: {
+    name: "Wildflower Meadow",
+    latin: "Pratum florens",
+    img: "https://images.unsplash.com/photo-1490750967868-88aa4f44baee?w=400&h=400&fit=crop",
+    desc: "You're not one flower — you're the whole meadow. Rich with colour, moving with the wind, quietly sustaining an entire ecosystem of feeling and meaning. Like a wildflower meadow, your beauty is untamed, seasonal, and achingly honest.",
+    traits: ["Creative", "Empathetic", "Authentic", "Gentle"]
+  },
+  ENFJ: {
+    name: "Sunflower",
+    latin: "Helianthus annuus",
+    img: "https://images.unsplash.com/photo-1597848212624-a19eb35e2651?w=400&h=400&fit=crop",
+    desc: "Warm, generous, and always turning toward the light so others can follow. You grow tall and visible — not for yourself, but to be a beacon. Like the sunflower, you nourish everyone around you and make the world feel brighter.",
+    traits: ["Inspiring", "Warm", "Devoted", "Expressive"]
+  },
+  ENFP: {
+    name: "Bougainvillea",
+    latin: "Bougainvillea spectabilis",
+    img: "https://images.unsplash.com/photo-1598912868329-20c35025d357?w=400&h=400&fit=crop",
+    desc: "Explosively colourful, wildly enthusiastic, and thriving in sunshine. You cascade over walls and boundaries with irresistible energy. Like bougainvillea, you bring vibrant, papery blooms of possibility everywhere you grow.",
+    traits: ["Enthusiastic", "Imaginative", "Warm", "Free-spirited"]
+  },
+  ISTJ: {
+    name: "English Boxwood",
+    latin: "Buxus sempervirens",
+    img: "https://images.unsplash.com/photo-1585320806297-9794b3e4eeae?w=400&h=400&fit=crop",
+    desc: "Evergreen, structured, and timelessly reliable. You bring order and beauty through quiet consistency. Like boxwood, you're the backbone of any garden — dignified, enduring, and far more essential than people realise.",
+    traits: ["Dependable", "Thorough", "Steady", "Traditional"]
+  },
+  ISFJ: {
+    name: "Lavender",
+    latin: "Lavandula angustifolia",
+    img: "https://images.unsplash.com/photo-1499002238440-d264edd596ec?w=400&h=400&fit=crop",
+    desc: "Calming, nurturing, and quietly healing everything you touch. You create a sense of safety and warmth without asking for anything in return. Like lavender, your presence is both gentle and powerful — people feel better just being near you.",
+    traits: ["Caring", "Loyal", "Gentle", "Devoted"]
+  },
+  ESTJ: {
+    name: "Sequoia",
+    latin: "Sequoiadendron giganteum",
+    img: "https://images.unsplash.com/photo-1604713625928-56e09be3ed02?w=400&h=400&fit=crop",
+    desc: "Towering, ancient, and undeniably impressive. You build systems that last centuries and lead with unshakeable conviction. Like the sequoia, you stand as proof that discipline and persistence create something truly monumental.",
+    traits: ["Organised", "Direct", "Responsible", "Steadfast"]
+  },
+  ESFJ: {
+    name: "Rose Garden",
+    latin: "Rosa × hybrida",
+    img: "https://images.unsplash.com/photo-1490750967868-88aa4f44baee?w=400&h=400&fit=crop&crop=left",
+    desc: "Cultivated, beautiful, and designed to bring joy to others. You tend your relationships with the same care a gardener gives their roses — pruning, watering, arranging everything just so. Your world blooms because you make it.",
+    traits: ["Generous", "Social", "Harmonious", "Attentive"]
+  },
+  ISTP: {
+    name: "Bamboo",
+    latin: "Bambusoideae",
+    img: "https://images.unsplash.com/photo-1567607673554-2a90e471e0ae?w=400&h=400&fit=crop",
+    desc: "Flexible, fast, and quietly indestructible. You bend without breaking, grow at remarkable speed when conditions are right, and your inner strength is engineered for real-world use. Like bamboo, you're elegant efficiency made natural.",
+    traits: ["Resourceful", "Calm", "Practical", "Independent"]
+  },
+  ISFP: {
+    name: "Japanese Maple",
+    latin: "Acer palmatum",
+    img: "https://images.unsplash.com/photo-1508193638397-1c4234db14d8?w=400&h=400&fit=crop",
+    desc: "Graceful, deeply aesthetic, and changing beautifully with the seasons. You experience the world through your senses and transform what you find into quiet art. Like the Japanese maple, your beauty is contemplative and deeply felt.",
+    traits: ["Artistic", "Sensitive", "Present", "Harmonious"]
+  },
+  ESTP: {
+    name: "Bird of Paradise",
+    latin: "Strelitzia reginae",
+    img: "https://images.unsplash.com/photo-1604244232622-4df42d4b0260?w=400&h=400&fit=crop",
+    desc: "Bold, tropical, and impossible to ignore. You burst into any room like an exotic bloom — vibrant, confident, and unapologetically alive. Like the bird of paradise, you thrive in the heat of action and always make an entrance.",
+    traits: ["Energetic", "Bold", "Pragmatic", "Adventurous"]
+  },
+  ESFP: {
+    name: "Hibiscus",
+    latin: "Hibiscus rosa-sinensis",
+    img: "https://images.unsplash.com/photo-1597826368522-9f4cb5a6c4e5?w=400&h=400&fit=crop",
+    desc: "Radiant, joyful, and blooming in the moment. You open fully to life every single day, holding nothing back. Like the hibiscus, each day is a fresh bloom — vivid, generous, and utterly alive. You remind everyone to stop and enjoy.",
+    traits: ["Joyful", "Spontaneous", "Generous", "Vibrant"]
+  }
+};
+
+// ─── STATE ───
+let currentQ = 0;
+let scores = { E: 0, I: 0, S: 0, N: 0, T: 0, F: 0, J: 0, P: 0 };
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function startQuiz() {
+  currentQ = 0;
+  scores = { E: 0, I: 0, S: 0, N: 0, T: 0, F: 0, J: 0, P: 0 };
+  showScreen('quiz');
+  renderQuestion();
+}
+
+function renderQuestion() {
+  const q = questions[currentQ];
+  const content = document.getElementById('quizContent');
+  
+  document.getElementById('progress').style.width = `${(currentQ / questions.length) * 100}%`;
+  document.getElementById('counter').textContent = `Question ${currentQ + 1} of ${questions.length}`;
+  document.getElementById('questionText').textContent = q.text;
+
+  const optionsEl = document.getElementById('options');
+  // Randomize option order
+  const shuffled = [...q.options].sort(() => Math.random() - 0.5);
+  optionsEl.innerHTML = shuffled.map((opt, i) =>
+    `<button class="option-btn" onclick="selectAnswer('${opt.value}')">${opt.text}</button>`
+  ).join('');
+
+  // Animate in
+  content.classList.remove('fading');
+}
+
+function selectAnswer(value) {
+  scores[value]++;
+
+  const content = document.getElementById('quizContent');
+  content.classList.add('fading');
+
+  setTimeout(() => {
+    currentQ++;
+    if (currentQ < questions.length) {
+      renderQuestion();
+    } else {
+      showResult();
+    }
+  }, 300);
+}
+
+function getType() {
+  return (
+    (scores.E >= scores.I ? 'E' : 'I') +
+    (scores.S >= scores.N ? 'S' : 'N') +
+    (scores.T >= scores.F ? 'T' : 'F') +
+    (scores.J >= scores.P ? 'J' : 'P')
+  );
+}
+
+function showResult() {
+  const type = getType();
+  const plant = plants[type];
+
+  document.getElementById('progress').style.width = '100%';
+
+  const resultEl = document.getElementById('result');
+  resultEl.innerHTML = `
+    <div class="result-card">
+      <img class="result-plant-img" src="${plant.img}" alt="${plant.name}" onerror="this.style.display='none'">
+      <div class="result-you-are">You are</div>
+      <div class="result-plant-name">${plant.name}</div>
+      <div class="result-latin">${plant.latin}</div>
+      <p class="result-description">${plant.desc}</p>
+      <div class="result-traits">
+        ${plant.traits.map(t => `<span class="trait-tag">${t}</span>`).join('')}
+      </div>
+      <div class="divider"></div>
+      <div class="result-share-row">
+        <button class="btn-retake" onclick="startQuiz()">Retake</button>
+        <button class="btn-copy" onclick="copyResult('${plant.name.replace(/'/g, "\\'")}')">Share Result</button>
+      </div>
+    </div>
+  `;
+
+  showScreen('result');
+}
+
+function copyResult(name) {
+  const text = `🌿 I'm a ${name}! Take the "What Plant Are You?" quiz to find yours.`;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.querySelector('.btn-copy');
+    btn.textContent = 'Copied!';
+    setTimeout(() => btn.textContent = 'Share Result', 2000);
+  });
+}
+</script>
+</body>
+</html>
